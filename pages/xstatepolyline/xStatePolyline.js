@@ -56,7 +56,9 @@ const polylineMachine = setup({
         // Abandonner le tracé de la polyline
         abandon: () => {
             // Supprimer la variable polyline :
-            
+            polyline.destroy();
+            polyline = undefined;
+            layer.batchDraw();
         },
         // Supprimer le dernier point de la polyline
         removeLastPoint: () => {
@@ -73,7 +75,7 @@ const polylineMachine = setup({
         pasPlein: () => {
             // Retourner vrai si la polyline a moins de 10 points
             // attention : dans le tableau de points, chaque point est représenté par 2 valeurs (coordonnées x et y)
-            
+            return polyline.points().length / 2 < MAX_POINTS;
         },
         // On peut enlever un point
         plusDeDeuxPoints: () => {
@@ -85,7 +87,35 @@ const polylineMachine = setup({
     id: "polyLine",
     initial: "idle",
     states: {
-        idle: {},
+        // Rien en cours : un clic crée la polyline (1 point + point provisoire)
+        idle: {
+            on: {
+                MOUSECLICK: { target: "onePoint", actions: "createLine" },
+            },
+        },
+        // Un seul point enregistré : Enter n'a pas de sens
+        onePoint: {
+            on: {
+                MOUSEMOVE: { actions: "setLastPoint" },
+                MOUSECLICK: { target: "drawing", actions: "addPoint" },
+                Escape: { target: "idle", actions: "abandon" },
+            },
+        },
+        // Au moins deux points enregistrés
+        drawing: {
+            on: {
+                MOUSEMOVE: { actions: "setLastPoint" },
+                MOUSECLICK: { guard: "pasPlein", actions: "addPoint" },
+                Backspace: [
+                    // Plus de deux points : on reste dans drawing
+                    { guard: "plusDeDeuxPoints", actions: "removeLastPoint" },
+                    // Sinon on revient à un seul point
+                    { target: "onePoint", actions: "removeLastPoint" },
+                ],
+                Enter: { target: "idle", actions: "saveLine" },
+                Escape: { target: "idle", actions: "abandon" },
+            },
+        },
     },
 });
 
